@@ -1,0 +1,6 @@
+# Copy to .dev.vars (git-ignored) and replace the placeholder before running cf dev.
+# Generate a real secret with: openssl rand -base64 32
+BETTER_AUTH_SECRET=changeme-replace-with-a-random-32-byte-secret
+# Local development only: the deployed Worker always uses
+# https://learn-mcp-step-04.liaqat-mcp.workers.dev
+BETTER_AUTH_URL=http://localhost:8787
