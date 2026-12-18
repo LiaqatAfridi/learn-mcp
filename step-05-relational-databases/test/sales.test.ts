@@ -134,7 +134,13 @@ it("describe_schema returns tables, columns and keys with no sample rows", async
 	const orders = tables.find((table) => table.schema === "sales" && table.name === "orders");
 	expect(customers?.columns.find((column) => column.name === "org_id")?.primaryKey).toBe(true);
 	expect(orders?.columns.find((column) => column.name === "customer_email")?.foreignKey).toBe(true);
-	expect(result.content?.[0]?.text).toContain("No sample rows");
+	const text = result.content?.[0]?.text ?? "";
+	expect(text).toContain("No sample rows");
+	expect(text).toContain('"name":"customers"');
+	expect(text).toContain('"name":"order_items"');
+	expect(text).toContain('"primaryKey":true');
+	expect(text).toContain('"foreignKey":true');
+	expect(text).not.toContain("Karachi Foods");
 });
 
 it("monthly_revenue returns twelve real monthly totals for our company", async () => {
@@ -144,6 +150,13 @@ it("monthly_revenue returns twelve real monthly totals for our company", async (
 	expect(rows).toHaveLength(12);
 	expect(rows.every((row) => /^\d{4}-\d{2}$/.test(row.label ?? ""))).toBe(true);
 	expect(rows.every((row) => Number(row.value) > 0)).toBe(true);
+	const text = result.content?.[0]?.text ?? "";
+	expect(text).toContain('"question":"monthly_revenue"');
+	expect(text).toContain('"from":"2026-01-06"');
+	expect(text).toContain('"to":"2026-12-14"');
+	expect(text).toContain('"label":"2026-01"');
+	expect(text).toContain('"label":"2026-12"');
+	expect((text.match(/"label":"2026-/g) ?? []).length).toBe(12);
 });
 
 it("another company's rows never come back for our company", async () => {
@@ -192,6 +205,12 @@ it("compare_designs reports the flat anomalies and the deliberate price copy", a
 	expect(output.anomalies.normalizedCustomersWithTwoCities).toBe(0);
 	expect(output.anomalies.flatProductsWithTwoPrices).toBe(1);
 	expect(output.anomalies.normalizedProductsWithTwoPrices).toBe(1);
+	const text = result.content?.[0]?.text ?? "";
+	expect(text).toContain('"question":"monthly_revenue"');
+	expect(text).toContain('"flat":[');
+	expect(text).toContain('"normalized":[');
+	expect(text).toContain('"label":"2026-01"');
+	expect((text.match(/"label":"2026-/g) ?? []).length).toBe(24);
 });
 
 it("rejects an attempt to pass SQL as a tool argument", async () => {

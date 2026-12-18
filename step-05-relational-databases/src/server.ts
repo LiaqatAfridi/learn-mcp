@@ -56,6 +56,13 @@ const describeOutput = z.object({
 
 type Column = z.infer<typeof describeOutput>["tables"][number]["columns"][number];
 
+const answerOutput = z.object({
+	question: questionEnum,
+	// The years/months the returned rows cover, derived from this company's orders.
+	period: z.object({ from: z.string().nullable(), to: z.string().nullable() }).nullable(),
+	rows: z.array(rowSchema),
+});
+
 const compareOutput = z.object({
 	question: questionEnum,
 	normalized: z.array(rowSchema),
@@ -108,6 +115,12 @@ const DESCRIBE_SQL = `
 		and fk.column_name = c.column_name
 	where t.table_schema in ('sales', 'staging') and t.table_type = 'BASE TABLE'
 	order by t.table_schema, t.table_name, c.ordinal_position`;
+
+// The span of this company's orders, so a text-only client still sees the
+// year or period the answer covers. There is no year filter on these tools.
+const PERIOD_SQL = `select to_char(min(order_date), 'YYYY-MM-DD') as from_date,
+	to_char(max(order_date), 'YYYY-MM-DD') as to_date
+	from sales.orders where org_id = $1`;
 
 // $1 is always the company from the verified token. The flat side deliberately
 // reads only the first value of a multi-value cell: that is part of the damage
@@ -254,12 +267,6 @@ export function createServer(env: Env, identity: ServerIdentity = {}): McpServer
 	const orgId = identity.orgId ?? "";
 	const server = new McpServer({ name: "learn-mcp-step-05-relational-databases", version: "0.1.0" });
 
-	const rowsFor = async (sql: string): Promise<Row[]> =>
-		withNeonClient(env, async (client) => {
-			const { rows } = await client.query<{ label: string | null; value: string }>(sql, [orgId]);
-			return rows.map((row) => ({ label: row.label ?? null, value: String(row.value) }));
-		});
-
 	// ----- describe_schema ---------------------------------------------------
 	server.registerTool(
 		"describe_schema",
@@ -302,9 +309,15 @@ export function createServer(env: Env, identity: ServerIdentity = {}): McpServer
 					};
 					table.columns.push(shaped);
 				}
+				const payload = { tables };
 				return {
-					content: [{ type: "text", text: `${tables.length} tables in sales and staging, with columns and keys. No sample rows.` }],
-					structuredContent: { tables },
+					content: [
+						{
+							type: "text",
+							text: `${tables.length} tables in sales and staging, with columns and keys. No sample rows.\n${JSON.stringify(payload)}`,
+						},
+					],
+					structuredContent: payload,
 				};
 			} catch (error) {
 				return toolError(`Could not describe the schema: ${redactDbError(error)}`);
@@ -320,16 +333,33 @@ export function createServer(env: Env, identity: ServerIdentity = {}): McpServer
 			description:
 				"Use this when the user asks a business question about their own sales: monthly revenue, top products, best customers, order counts, average order value, units sold, product or customer counts, category revenue or revenue by city. Choose one of the ten named questions; the server runs a fixed parameterized query scoped to your company. It does not accept SQL.",
 			inputSchema: z.object({ question: questionEnum }).strict(),
-			outputSchema: z.object({ question: questionEnum, rows: z.array(rowSchema) }),
+			outputSchema: answerOutput,
 			annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 		},
 		async ({ question }) => {
 			if (!hasIdentity) return toolError(AUTH_REQUIRED);
 			try {
-				const rows = await rowsFor(QUESTION_SQL[question].normalized);
+				const { rows, period } = await withNeonClient(env, async (client) => {
+					// One Client is one connection: run its two queries in order.
+					const answer = await client.query<{ label: string | null; value: string }>(
+						QUESTION_SQL[question].normalized, [orgId],
+					);
+					const span = await client.query<{ from_date: string | null; to_date: string | null }>(PERIOD_SQL, [orgId]);
+					const first = span.rows[0];
+					return {
+						rows: answer.rows.map((row) => ({ label: row.label ?? null, value: String(row.value) })),
+						period: first ? { from: first.from_date, to: first.to_date } : null,
+					};
+				});
+				const payload = { question, period, rows };
 				return {
-					content: [{ type: "text", text: summary(question, rows) }],
-					structuredContent: { question, rows },
+					content: [
+						{
+							type: "text",
+							text: `${summary(question, rows)}\n${JSON.stringify(payload)}`,
+						},
+					],
+					structuredContent: payload,
 				};
 			} catch (error) {
 				return toolError(`Could not answer ${question}: ${redactDbError(error)}`);
@@ -402,28 +432,29 @@ export function createServer(env: Env, identity: ServerIdentity = {}): McpServer
 					normalized_products_with_two_prices: 0,
 				};
 				const gap = total(flatRows) - total(normalizedRows);
+				const payload: z.infer<typeof compareOutput> = {
+					question,
+					normalized: normalizedRows,
+					flat: flatRows,
+					difference: `flat minus normalized = ${gap.toFixed(2)}`,
+					anomalies: {
+						flatMultiProductCells: f.flat_multi_product_cells,
+						normalizedMultiProductCells: n.normalized_multi_product_cells,
+						flatCustomersWithTwoCities: f.flat_customers_with_two_cities,
+						normalizedCustomersWithTwoCities: n.normalized_customers_with_two_cities,
+						flatProductsWithTwoPrices: f.flat_products_with_two_prices,
+						normalizedProductsWithTwoPrices: n.normalized_products_with_two_prices,
+						note: "The normalized design keeps different charged prices on order_items on purpose: a sale price must not change with the catalog.",
+					},
+				};
 				return {
 					content: [
 						{
 							type: "text",
-							text: `${question}: flat total ${total(flatRows).toFixed(2)}, normalized total ${total(normalizedRows).toFixed(2)}, gap ${gap.toFixed(2)}. The flat design also has repeating groups and a customer with two cities.`,
+							text: `${question}: flat total ${total(flatRows).toFixed(2)}, normalized total ${total(normalizedRows).toFixed(2)}, gap ${gap.toFixed(2)}. The flat design also has repeating groups and a customer with two cities.\n${JSON.stringify(payload)}`,
 						},
 					],
-					structuredContent: {
-						question,
-						normalized: normalizedRows,
-						flat: flatRows,
-						difference: `flat minus normalized = ${gap.toFixed(2)}`,
-						anomalies: {
-							flatMultiProductCells: f.flat_multi_product_cells,
-							normalizedMultiProductCells: n.normalized_multi_product_cells,
-							flatCustomersWithTwoCities: f.flat_customers_with_two_cities,
-							normalizedCustomersWithTwoCities: n.normalized_customers_with_two_cities,
-							flatProductsWithTwoPrices: f.flat_products_with_two_prices,
-							normalizedProductsWithTwoPrices: n.normalized_products_with_two_prices,
-							note: "The normalized design keeps different charged prices on order_items on purpose: a sale price must not change with the catalog.",
-						},
-					},
+					structuredContent: payload,
 				};
 			} catch (error) {
 				return toolError(`Could not compare designs for ${question}: ${redactDbError(error)}`);
