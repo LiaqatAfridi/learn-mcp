@@ -1,0 +1,11 @@
+# Copy to .dev.vars (git-ignored) and replace the placeholder before running cf dev.
+# Generate a real secret with: openssl rand -base64 32
+BETTER_AUTH_SECRET=changeme-replace-with-a-random-32-byte-secret
+# Local development only: the deployed Worker always uses
+# https://learn-mcp-step-05.liaqat-mcp.workers.dev
+BETTER_AUTH_URL=http://localhost:8787
+# Neon business database (pooled connection string, with ?sslmode=require).
+# Production: npx cf workers secrets update DATABASE_URL --type secret_text
+DATABASE_URL=postgresql://USER:PASSWORD@HOST-POOLER.neon.tech/DBNAME?sslmode=require
+# Test-only Neon branch (step-05-test). Integration tests migrate and query this branch.
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@TEST-HOST-POOLER.neon.tech/DBNAME?sslmode=require
