@@ -1,0 +1,52 @@
+import { Client } from "pg";
+import { ownerUrlFor, redact, type Target } from "./target.ts";
+
+// Read-only proof of which company's rows reached which database. Owner URLs
+// come from the git-ignored secret files; nothing here prints a connection
+// string, and no data is modified.
+const DATABASES: Array<{ target: Target; label: string; hyperdrive: string }> = [
+	{ target: "step-07", label: "step-07 (shared tier)", hyperdrive: "c4ca519ee4fc4422b4d77e01aefc02d7" },
+	{
+		target: "step-07-enterprise",
+		label: "step-07-enterprise (dedicated tier)",
+		hyperdrive: "18dc55b4b592403aa8d878a6f1f36a3f",
+	},
+];
+
+const ORGS = [
+	"gtVQ4WJANe5PoDWEcXRJ9eGSTfSvXCf7", // Stockroom Shared Co
+	"I2oSh0C995rNYwXEZePwthomGCrEQrsB", // Stockroom Enterprise Co
+];
+
+async function main(): Promise<void> {
+	for (const db of DATABASES) {
+		const client = new Client({ connectionString: ownerUrlFor(db.target) });
+		client.on("error", (error) => {
+			console.error("show-tenants client error:", redact(error));
+		});
+		await client.connect();
+		try {
+			const { rows } = await client.query<{
+				org_id: string; orders: string; first_order: string | null; last_order: string | null;
+			}>(
+				`select org_id, count(*)::text as orders, min(order_id) as first_order, max(order_id) as last_order
+				 from sales.orders where org_id = any($1::text[]) group by org_id order by org_id`,
+				[ORGS],
+			);
+			console.log(`${db.label} — Hyperdrive ${db.hyperdrive}`);
+			if (rows.length === 0) console.log("  (no rows for the seeded companies)");
+			for (const row of rows) {
+				console.log(
+					`  ${row.org_id}: ${row.orders} order(s), ${row.first_order} … ${row.last_order}`,
+				);
+			}
+		} finally {
+			await client.end().catch(() => {});
+		}
+	}
+}
+
+main().catch((error) => {
+	console.error("show-tenants failed:", redact(error));
+	process.exitCode = 1;
+});
