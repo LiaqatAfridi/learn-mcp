@@ -1,0 +1,29 @@
+name: Retrieval question set
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Load the test passages with the deterministic embedder
+        run: npm run embed -- --test
+        env:
+          TEST_DATABASE_URL: ${{ secrets.STEP08_TEST_DATABASE_URL }}
+          TEST_ENTERPRISE_DATABASE_URL: ${{ secrets.STEP08_TEST_ENTERPRISE_DATABASE_URL }}
+      - name: Fail if found-in-top-three or abstentions drop
+        run: npm run eval:retrieval
+        env:
+          TEST_DATABASE_URL: ${{ secrets.STEP08_TEST_DATABASE_URL }}
+          TEST_ENTERPRISE_DATABASE_URL: ${{ secrets.STEP08_TEST_ENTERPRISE_DATABASE_URL }}

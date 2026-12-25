@@ -1,0 +1,66 @@
+{
+  "threshold": 0.6,
+  "testThreshold": 0.45,
+  "questions": [
+    {
+      "org": "step08-shared-co-test",
+      "question": "What is the biggest first-order discount we can offer a new customer without getting approval?",
+      "expected": { "document": "discounts", "line": 5 }
+    },
+    {
+      "org": "step08-shared-co-test",
+      "question": "Can a customer send back opened items that were damaged in transit?",
+      "expected": { "document": "returns", "line": 6 }
+    },
+    {
+      "org": "step08-shared-co-test",
+      "question": "How many business days do we have to refund a returned item?",
+      "expected": { "document": "returns", "line": 7 }
+    },
+    {
+      "org": "step08-shared-co-test",
+      "question": "Does a new business customer get credit on their very first order?",
+      "expected": { "document": "credit_terms", "line": 6 }
+    },
+    {
+      "org": "step08-shared-co-test",
+      "question": "What happens if an invoice is seven weeks overdue?",
+      "expected": { "document": "credit_terms", "line": 9 }
+    },
+    {
+      "org": "step08-shared-co-test",
+      "question": "Does the company pay for employees to attend conferences?",
+      "expected": "abstain"
+    },
+    {
+      "org": "step08-enterprise-co-test",
+      "question": "What is the highest first-order discount we can offer a new client without approval?",
+      "expected": { "document": "discounts", "line": 5 }
+    },
+    {
+      "org": "step08-enterprise-co-test",
+      "question": "Can a client return opened goods that fail the written specification?",
+      "expected": { "document": "returns", "line": 6 }
+    },
+    {
+      "org": "step08-enterprise-co-test",
+      "question": "How soon do we issue a refund after inspecting a return?",
+      "expected": { "document": "returns", "line": 7 }
+    },
+    {
+      "org": "step08-enterprise-co-test",
+      "question": "How long does an approved enterprise customer have to pay an invoice?",
+      "expected": { "document": "credit_terms", "line": 5 }
+    },
+    {
+      "org": "step08-enterprise-co-test",
+      "question": "Who signs off on a credit limit of twenty-five thousand dollars?",
+      "expected": { "document": "credit_terms", "line": 8 }
+    },
+    {
+      "org": "step08-enterprise-co-test",
+      "question": "What is the weather in Lahore tomorrow?",
+      "expected": "abstain"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+# Copy to .dev.vars (git-ignored) and replace the placeholders before running cf dev.
+# Generate a real secret with: openssl rand -base64 32
+BETTER_AUTH_SECRET=changeme-replace-with-a-random-32-byte-secret
+# Local development only: the deployed Worker always uses
+# https://learn-mcp-step-08.liaqat-mcp.workers.dev
+BETTER_AUTH_URL=http://localhost:8787
+# Neon connector URLs for this step's own test branches:
+# step-08-test (shared tier) and step08_test_enterprise (dedicated tier).
+# Vitest injects these as test bindings; never upload them as Worker secrets.
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@TEST-HOST-POOLER.neon.tech/step-08-test?sslmode=require
+TEST_ENTERPRISE_DATABASE_URL=postgresql://USER:PASSWORD@TEST-HOST-POOLER.neon.tech/step08_test_enterprise?sslmode=require
+# Hyperdrive config IDs belong in .env (HYPERDRIVE_ID and
+# ENTERPRISE_HYPERDRIVE_ID) or directly in cloudflare.config.ts, after you run
+# `npx cf hyperdrive create` for this step's own Neon branches.
